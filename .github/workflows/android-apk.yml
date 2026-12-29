@@ -9,6 +9,10 @@ on:
       - "app/**"
       - "README.md"
 
+concurrency:
+  group: chess-engine-x-android
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -25,6 +29,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
 
@@ -37,6 +46,7 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/official-stockfish/Stockfish.git stockfish-src
           cd stockfish-src/src
+          export LDFLAGS="-static -Wno-unused-command-line-argument"
           make net
           make -j2 build ARCH=arm64-universal COMP=ndk
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a"
