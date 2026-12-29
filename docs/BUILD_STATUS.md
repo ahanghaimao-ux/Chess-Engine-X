@@ -2,19 +2,18 @@
 
 ## Verified integration milestone
 
-- Android Gradle application module is present.
-- The OEX engine discovery activity, engine list, and content provider are present.
-- GitHub Actions successfully built an ARM64 Stockfish binary and packaged a debug APK in workflow run `52617413780`.
-- The user installed the APK on a Redmi Pad SE, selected Chess Engine X in Chessis, and successfully played a game with it.
-- This verifies the current Stockfish-based package on the user's device, but does not verify any custom sacrifice-analysis feature.
+- Android ARM64 Stockfish APK was built successfully in workflow run `52617413780`.
+- The user installed it on a Redmi Pad SE, selected Chess Engine X in Chessis, and played a game.
+- The current executable is still unmodified Stockfish; no custom sacrifice analysis is active in Chessis.
 
-## Engine intelligence status
+## Sacrifice Intelligence progress
 
-- The current executable is unmodified Stockfish.
-- Sacrifice Intelligence has a design and acceptance criteria in `docs/SACRIFICE_INTELLIGENCE.md`.
-- Sacrifice Intelligence is not yet implemented or connected to the UCI engine.
-- Brilliant Finder, Combination Hunter, and Anti-Sacrifice are also not implemented.
+- Design and acceptance criteria: `docs/SACRIFICE_INTELLIGENCE.md`.
+- A standalone balanced decision policy was added in `app/src/main/cpp/sacrifice_policy.h`.
+- Five host-side regression cases were added in `tests/sacrifice_policy_test.cpp`.
+- CI now compiles and runs those tests before building the Android APK.
+- The policy is not yet connected to Stockfish search and does not affect engine moves.
 
 ## Next engineering milestone
 
-Verify the exact OEX/UCI launch contract and implement a UCI-compatible analysis layer that can safely delegate chess search to Stockfish. Add protocol and tactical regression tests before building the next APK.
+Verify the OEX/UCI launch and file-delivery contract, then connect candidate generation and opponent-best-reply search to the policy. Do not advertise sacrifice intelligence as active until that end-to-end path is implemented and tested in Chessis.
