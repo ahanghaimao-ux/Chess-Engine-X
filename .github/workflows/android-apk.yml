@@ -34,12 +34,10 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Set up Android SDK and NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install NDK
+      - name: Install Android SDK and NDK packages
         run: |
-          sdkmanager "ndk;27.2.12479018"
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
 
       - name: Build Stockfish for Android ARM64
