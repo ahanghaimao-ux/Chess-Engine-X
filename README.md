@@ -24,11 +24,11 @@ Install the downloaded APK on an ARM64 Android device, then open Chessis and loo
 
 ## Important development status
 
-This is the first integration milestone: a Stockfish-based OEX engine package. The custom sacrifice-analysis and brilliant-move detection layer requested for Chess Engine X is **not implemented yet**. A successful CI build and a real Chessis device test are required before calling the APK verified.
+This is the first integration milestone: a Stockfish-based OEX engine package. A first conservative direct-sacrifice selection layer is now patched into the Stockfish root-search path. The patched Android build and a real Chessis device test are still required before calling it verified. This is not yet a full brilliant-move detector.
 
 ## Sacrifice Intelligence
 
-The initial design and acceptance criteria are documented in [docs/SACRIFICE_INTELLIGENCE.md](docs/SACRIFICE_INTELLIGENCE.md). This is a design milestone only; the analyzer is not yet wired into the UCI engine and does not change playing strength in the current APK.
+Implementation details and limitations are documented in [docs/SACRIFICE_INTELLIGENCE.md](docs/SACRIFICE_INTELLIGENCE.md). The build script applies the integration directly to Stockfish; it enables at least four root candidates and may prefer a directly captured sacrifice only when its completed adversarial score stays within 35 cp of the baseline.
 
 ## Licensing
 
