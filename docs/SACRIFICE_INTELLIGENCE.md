@@ -1,48 +1,30 @@
-# Sacrifice Intelligence — implementation plan
+# Sacrifice Intelligence — implementation status
 
-## Status
+## Current implementation
 
-Design stage. This document does not claim that sacrifice analysis is already present in the APK. The current APK still contains the unmodified Stockfish engine.
+A first conservative integration is now applied directly to the Stockfish source during the Android build. It is not a separate GUI feature: the code runs in the engine's root-search selection path, which is the process Chessis launches through OEX/UCI.
 
-## Integration constraint
+When the UCI option `Sacrifice Intelligence` is enabled (default: on):
 
-Chessis launches an engine through the OEX/UCI integration. A feature that changes engine decisions must therefore sit in the engine process's UCI path or be integrated into the native engine. A separate Android screen or a label in the manifest would not affect the moves played by Chessis.
+1. Stockfish searches at least four root candidates using MultiPV.
+2. The integration considers only candidates with completed, non-inexact root scores.
+3. It looks for a principal variation in which the opponent's immediate reply lands on the square the candidate just moved to. This identifies a narrow class of direct piece sacrifices.
+4. The opponent reply comes from Stockfish's normal adversarial search, not a cooperative line.
+5. The balanced policy accepts the candidate only when the piece value is at least 100 cp and its searched score is no more than 35 cp below the baseline move.
+6. If no candidate meets all conditions, the normal Stockfish best move is retained.
 
-The first engineering task is to verify the exact OEX executable/provider contract used by Chessis, then introduce a UCI-compatible analysis layer without breaking the existing engine discovery.
+The patch is applied by `tools/apply_sacrifice_intelligence.py` during `.github/workflows/android-apk.yml`. The standalone policy and its host-side tests remain in `app/src/main/cpp/sacrifice_policy.h` and `tests/sacrifice_policy_test.cpp`.
 
-## Intended behaviour
+## Deliberate limitations
 
-1. Obtain a normal baseline search from Stockfish.
-2. Identify a bounded set of plausible candidate moves, including material-giving moves and forcing moves.
-3. For each candidate, search the resulting position with the opponent to move and use the opponent's strongest reply, not a cooperative line.
-4. Compare the candidate against the baseline using the same search budget and score perspective.
-5. Estimate compensation from the resulting search score and tactical continuation. Material loss alone must not automatically reject a sacrifice.
-6. Reject candidates that allow a clearly winning refutation or have no adequate compensation.
-7. Return the best move through standard UCI output. Do not emit custom commentary into the UCI stream.
+This is a first integration milestone, not a complete sacrifice/brilliant-move detector. It currently recognizes only a direct reply capture onto the moved piece's destination, and only among the small set of root candidates searched by MultiPV. It does not yet recognize delayed sacrifices, exchange sacrifices, positional compensation without a direct capture, or combinations several plies deep. It does not add move annotations to Chessis.
 
-## Balanced strictness
+## Verification still required
 
-- Analyse only candidates that pass a plausibility filter; do not spend extra time on every legal move.
-- Do not award a sacrifice merely because it creates threats in one attractive principal variation.
-- Prefer the opponent's strongest defensive response.
-- Use a configurable extra-search budget so normal move selection remains responsive.
-- If the extra analysis is inconclusive or times out, fall back to the baseline Stockfish result.
+- The Android CI build must compile the patched upstream Stockfish source.
+- UCI startup and option handling must be checked against Chessis.
+- Tactical test positions must verify both a sound direct sacrifice and a refuted one.
+- Strength and response-time impact must be compared against unmodified Stockfish.
+- The rebuilt APK must be installed and tested on the user's Redmi Pad SE.
 
-## Safety and correctness requirements
-
-- Preserve standard UCI commands and responses: uci, isready, ucinewgame, position, go, stop, quit, and option handling.
-- Preserve legal move generation and all normal Stockfish safeguards by delegating actual chess search to Stockfish.
-- Keep stdout strictly UCI-compatible; diagnostics belong on stderr.
-- Never claim a candidate is a brilliant move solely from a material sacrifice.
-- Add regression tests for normal positions, sound sacrifices, refuted sacrifices, forced mates, and low-time searches.
-- Compare strength and latency against unmodified Stockfish before enabling the feature by default.
-
-## Acceptance criteria
-
-The feature is complete only when:
-- the analyzer is part of the executable path actually launched by Chessis;
-- Chessis still discovers and starts the engine;
-- UCI protocol tests pass;
-- a sound-sacrifice test position is handled correctly;
-- a refuted-sacrifice test position is not incorrectly rewarded;
-- the APK is rebuilt and tested on the user's Android device.
+Do not call the feature fully validated until these checks pass.
