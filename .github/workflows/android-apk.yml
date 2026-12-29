@@ -46,6 +46,10 @@ jobs:
           sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
           echo "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
 
+      - name: Test sacrifice decision policy
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror -Iapp/src/main/cpp tests/sacrifice_policy_test.cpp -o /tmp/sacrifice_policy_test
+          /tmp/sacrifice_policy_test
       - name: Build Stockfish for Android ARM64
         run: |
           git clone --depth 1 https://github.com/official-stockfish/Stockfish.git stockfish-src
