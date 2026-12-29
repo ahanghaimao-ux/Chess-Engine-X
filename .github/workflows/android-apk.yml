@@ -7,6 +7,8 @@ on:
     paths:
       - ".github/workflows/android-apk.yml"
       - "app/**"
+      - "tools/**"
+      - "tests/**"
       - "README.md"
 
 concurrency:
@@ -53,6 +55,7 @@ jobs:
       - name: Build Stockfish for Android ARM64
         run: |
           git clone --depth 1 https://github.com/official-stockfish/Stockfish.git stockfish-src
+          python3 tools/apply_sacrifice_intelligence.py
           cd stockfish-src/src
           export LDFLAGS="-static -Wno-unused-command-line-argument"
           make net
