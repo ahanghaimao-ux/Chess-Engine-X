@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Chess Diamond — поиск шахматных бриллиантов</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--muted:#9aa8c2;--gold:#e8bd62;--line:#293550}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0,#1a2a46 0,#0b1020 42%);color:#eef3ff;font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:1050px;margin:auto;padding:22px 16px 42px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.brand{font-weight:800;font-size:25px;letter-spacing:.3px}.brand span{color:var(--gold)}.sub{color:var(--muted);font-size:13px;margin-top:4px}
+.layout{display:grid;grid-template-columns:minmax(280px,560px) minmax(260px,1fr);gap:18px;margin-top:20px;align-items:start}
+.panel{background:rgba(21,29,49,.94);border:1px solid var(--line);border-radius:18px;padding:15px;box-shadow:0 16px 50px #0004}
+.board{display:grid;grid-template-columns:repeat(8,1fr);width:100%;aspect-ratio:1;border:5px solid #29354b;border-radius:8px;overflow:hidden;touch-action:manipulation}
+.sq{border:0;border-radius:0;display:grid;place-items:center;padding:0;position:relative;font-size:clamp(27px,6.2vw,58px);line-height:1;cursor:pointer;user-select:none}
+.light{background:#e5d7bd;color:#171c27}.dark{background:#789078;color:#111827}.sq.selected{box-shadow:inset 0 0 0 4px #f3c85e}.sq.target:after{content:"";width:22%;height:22%;border-radius:50%;background:#17251c88;position:absolute}.sq.capture:after{content:"";position:absolute;inset:3px;border:4px solid #d2a33f;border-radius:50%}
+.coords{position:absolute;font-size:10px;font-weight:700;opacity:.65;left:3px;top:2px}.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+button,input,textarea{font:inherit}button{border:1px solid #3b4a68;background:#24324c;color:#f5f7ff;border-radius:10px;padding:10px 13px;cursor:pointer}button.primary{background:#c79b45;color:#151a25;border-color:#d7b15f;font-weight:750}button:disabled{opacity:.45;cursor:wait}
+h2{font-size:17px;margin:0 0 12px}.status{color:#d7e1f5;margin:10px 0 0;min-height:24px}.muted{color:var(--muted);font-size:13px}.metric{font-size:26px;font-weight:750;color:var(--gold)}.moves{font-family:ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;color:#dce6fa;max-height:220px;overflow:auto}.fen{width:100%;background:#0d1424;color:#e6edff;border:1px solid var(--line);border-radius:9px;padding:10px;font-size:12px}.row{display:flex;gap:8px;margin-top:8px}.row input{min-width:0;flex:1}.result{padding:12px;border-radius:12px;background:#0e1729;border:1px solid var(--line);margin-top:10px}.gold{color:var(--gold)}.foot{margin-top:18px;color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:760px){main{padding:14px 10px}.layout{grid-template-columns:1fr;gap:12px}.panel{padding:11px}.board{max-width:560px;margin:auto}.brand{font-size:22px}}
+</style>
+</head>
+<body><main>
+<header class="top"><div><div class="brand">♛ CHESS <span>DIAMOND</span></div><div class="sub">Независимый экспериментальный шахматный движок · без Stockfish</div></div><div class="muted">BROWSER ENGINE · ALPHA</div></header>
+<div class="layout">
+<section class="panel"><div id="board" class="board" aria-label="Шахматная доска"></div><div class="controls"><button id="new">Новая партия</button><button id="undo">Отменить</button><button id="flip">Перевернуть</button></div><p id="status" class="status">Загрузка шахматных правил…</p></section>
+<aside class="panel">
+<h2>Поиск бриллиантов</h2><div class="muted">Собственный поиск minimax + alpha-beta. Ищет тактические жертвы, которые выдерживают ответ соперника.</div>
+<div class="controls"><button class="primary" id="hunt">Найти бриллианты</button><button id="best">Лучший ход</button><button id="play">Ход движка</button></div>
+<div class="result"><div class="muted">Оценка позиции (с точки зрения белых)</div><div id="eval" class="metric">—</div><div id="depth" class="muted">Глубина: —</div></div>
+<div id="findings" class="result">Пока анализ не запускался.</div>
+<h2 style="margin-top:18px">Позиция FEN</h2><textarea id="fen" class="fen" rows="2" spellcheck="false"></textarea><div class="row"><button id="load">Загрузить FEN</button><button id="copy">Копировать FEN</button></div>
+<h2 style="margin-top:18px">Ходы</h2><div id="moves" class="moves">—</div>
+<div class="foot">Это ранний прототип, а не движок гроссмейстерского уровня. Поиск бриллиантов экспериментальный: найденные жертвы нужно проверять анализом и игрой. Шахматные правила загружаются из библиотеки chess.js; поисковый алгоритм написан отдельно и не использует Stockfish.</div>
+</aside></div></main>
+<script type="module">
+import { Chess } from 'https://cdn.jsdelivr.net/npm/chess.js@1.4.0/+esm';
+const $=id=>document.getElementById(id);
+let game=new Chess(),selected=null,flipped=false,busy=false,history=[],lastResults=[];
+const glyph={wp:'♙',wn:'♘',wb:'♗',wr:'♖',wq:'♕',wk:'♔',bp:'♟',bn:'♞',bb:'♝',br:'♜',bq:'♛',bk:'♚'};
+const val={p:100,n:320,b:335,r:500,q:900,k:20000};
+const files='abcdefgh';
+function pieceAt(sq){return game.get(sq)}
+function render(){const b=$('board');b.innerHTML='';const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];const fs=flipped?['h','g','f','e','d','c','b','a']:['a','b','c','d','e','f','g','h'];
+for(let ri=0;ri<8;ri++)for(let fi=0;fi<8;fi++){const sq=fs[fi]+ranks[ri],p=game.get(sq),el=document.createElement('button');el.className='sq '+(((ri+fi)%2===0)?'light':'dark');el.dataset.sq=sq;if(selected===sq)el.classList.add('selected');if(selected){const legal=game.moves({square:selected,verbose:true}).find(m=>m.to===sq);if(legal)el.classList.add(p?'capture':'target')}
+el.textContent=p?glyph[p.color+p.type]:'';if(fi===0){const c=document.createElement('span');c.className='coords';c.textContent=ranks[ri];el.append(c)}el.addEventListener('click',()=>clickSquare(sq));b.append(el)}
+$('fen').value=game.fen();$('moves').textContent=history.length?history.join('  '):'—';$('status').textContent=game.isCheckmate()?'Мат!':game.isDraw()?'Ничья':(game.turn()==='w'?'Ход белых':'Ход чёрных')+(game.isCheck()?' · ШАХ':'');
+}
+function clickSquare(sq){if(busy||game.isGameOver())return;const p=game.get(sq);if(selected){const moves=game.moves({square:selected,verbose:true});const m=moves.find(x=>x.to===sq);if(m){try{game.move({from:selected,to:sq,promotion:'q'});history.push(m.san);selected=null;render();return}catch(e){}}}selected=p&&p.color===game.turn()?sq:null;render()}
+function evaluate(g){if(g.isCheckmate())return g.turn()==='w'?-99999:99999;if(g.isDraw())return 0;let score=0;const bd=g.board();for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=bd[r][f];if(!p)continue;let v=val[p.type];const advance=p.color==='w'?6-r:r-1;if(p.type==='p')v+=advance*7;if(p.type==='n'||p.type==='b')v+=(3.5-Math.abs(3.5-f))*5+(3.5-Math.abs(3.5-r))*4;score+=(p.color==='w'?1:-1)*v}return score}
+function ordered(g){return g.moves({verbose:true}).sort((a,b)=>{const av=(a.captured?val[a.captured]*10-val[a.piece]:0)+(a.san.includes('+')?80:0)+(a.san.includes('#')?10000:0);const bv=(b.captured?val[b.captured]*10-val[b.piece]:0)+(b.san.includes('+')?80:0)+(b.san.includes('#')?10000:0);return bv-av})}
+function search(g,d,a,b,maxWhite){if(d===0||g.isGameOver())return evaluate(g);const ms=ordered(g);if(!ms.length)return evaluate(g);if(maxWhite){let best=-Infinity;for(const m of ms){g.move(m);const s=search(g,d-1,a,b,false);g.undo();best=Math.max(best,s);a=Math.max(a,best);if(b<=a)break}return best}else{let best=Infinity;for(const m of ms){g.move(m);const s=search(g,d-1,a,b,true);g.undo();best=Math.min(best,s);b=Math.min(b,best);if(b<=a)break}return best}}
+function rootSearch(g,depth){const side=g.turn(),ms=ordered(g);let out=[];for(const m of ms){g.move(m);const score=search(g,depth-1,-Infinity,Infinity,g.turn()==='w');g.undo();out.push({move:m,score:side==='w'?score:-score})}out.sort((a,b)=>b.score-a.score);return out}
+function fmt(s){return (s/100).toFixed(2)}
+function lock(v){busy=v;['hunt','best','play','load'].forEach(id=>$(id).disabled=v)}
+async function run(mode){if(busy)return;lock(true);$('findings').textContent='Считаю варианты…';await new Promise(r=>setTimeout(r,30));try{const side=game.turn(),res=rootSearch(new Chess(game.fen()),3);lastResults=res;const best=res[0];$('eval').textContent=(side==='w'?'':'−')+fmt(best?.score||0);$('depth').textContent='Глубина: 3 · кандидатов: '+res.length;
+if(mode==='play'&&best){const m=game.move({from:best.move.from,to:best.move.to,promotion:'q'});history.push(m.san);render();$('findings').textContent='Движок сыграл '+m.san+'. Оценка: '+fmt(best.score);return}
+if(mode==='best'){$('findings').innerHTML='<b class="gold">Лучший ход:</b> '+(best?.move.san||'нет')+'<br>Оценка: '+fmt(best?.score||0);return}
+const baseline=best?.score??-Infinity,candidates=[];for(const item of res.slice(0,Math.min(18,res.length))){const m=item.move;if(!['n','b','r','q'].includes(m.piece))continue;const g=new Chess(game.fen());g.move({from:m.from,to:m.to,promotion:'q'});const replies=g.moves({verbose:true});const takes=replies.filter(x=>x.to===m.to&&x.captured);if(!takes.length)continue;let worst=Infinity;for(const reply of takes){g.move(reply);const s=search(g,2,-Infinity,Infinity,g.turn()==='w');g.undo();const moverScore=side==='w'?s:-s;worst=Math.min(worst,moverScore)}if(worst>=baseline-65)candidates.push({san:m.san,score:worst,given:val[m.piece],loss:baseline-worst})}
+candidates.sort((a,b)=>a.loss-b.loss);if(!candidates.length){$('findings').innerHTML='Явных безопасных жертв с немедленным взятием не найдено.<br><span class="muted">Это не означает, что в позиции нет красивой комбинации.</span>'}else{$('findings').innerHTML='<b class="gold">Кандидаты в бриллианты</b><br>'+candidates.slice(0,6).map(x=>'• '+x.san+' — жертва '+x.given+' cp; отставание от лучшего: '+fmt(x.loss)).join('<br>')+'<br><span class="muted">Каждый кандидат проверен на несколько ответов-взятий, но это ещё не доказательство форсированной комбинации.</span>'}
+}catch(e){$('findings').textContent='Ошибка анализа: '+e.message}finally{lock(false)}}
+$('new').onclick=()=>{game=new Chess();history=[];selected=null;$('eval').textContent='—';$('findings').textContent='Позиция сброшена.';render()};
+$('undo').onclick=()=>{if(busy)return;const m=game.undo();if(m){history.pop();selected=null;render()}};
+$('flip').onclick=()=>{flipped=!flipped;render()};
+$('hunt').onclick=()=>run('hunt');$('best').onclick=()=>run('best');$('play').onclick=()=>run('play');
+$('load').onclick=()=>{try{game=new Chess($('fen').value.trim());history=[];selected=null;render();$('findings').textContent='FEN загружен.'}catch(e){$('findings').textContent='Некорректный FEN: '+e.message}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(game.fen());$('findings').textContent='FEN скопирован.'}catch(e){$('fen').select();document.execCommand('copy');$('findings').textContent='FEN выделен для копирования.'}};
+render();
+</script></body></html>
